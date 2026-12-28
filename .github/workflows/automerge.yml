@@ -1,0 +1,45 @@
+# Reusable: merges a pull request once every other job in the caller's CI has passed.
+# Only acts on PRs from a branch in the same repo that are either opened by Dependabot or carry the
+# `automerge` label (the weekly maintenance agent's PRs). Forks never get here: their token is
+# read-only and the head-repo check below skips them.
+# The caller lists its other jobs in `needs:`, so this only runs when they all succeeded.
+name: Auto-merge
+on:
+  workflow_call:
+permissions: {}
+jobs:
+  merge:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.pull_request.user.login == 'dependabot[bot]' ||
+       contains(github.event.pull_request.labels.*.name, 'automerge'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      # Commit statuses come from outside Actions (Vercel preview builds). Wait for them to settle.
+      - name: Wait for external checks
+        run: |
+          sleep 30
+          for _ in $(seq 1 75); do
+            read -r state count < <(gh api "repos/$REPO/commits/$SHA/status" --jq '"\(.state) \(.total_count)"')
+            echo "external status: $state ($count)"
+            if [ "$count" = 0 ] || [ "$state" = success ]; then exit 0; fi
+            if [ "$state" = failure ] || [ "$state" = error ]; then echo "::error::An external check failed"; exit 1; fi
+            sleep 20
+          done
+          echo "::error::External checks still pending after 25 minutes"; exit 1
+      - name: Merge
+        run: |
+          head=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
+          if [ "$head" != "$SHA" ]; then echo "PR moved on since CI started; the newer run will merge it."; exit 0; fi
+          gh pr merge "$PR" --repo "$REPO" --squash --delete-branch --match-head-commit "$SHA"

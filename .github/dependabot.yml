@@ -1,0 +1,13 @@
+# Keeps the pinned action SHAs in these shared workflows current. CI merges the PRs once green.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

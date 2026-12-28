@@ -1,0 +1,45 @@
+# Reusable: installs a Node project from its lockfile, checks that every package came from the
+# registry with a valid signature, then runs the repo's own checks (typecheck, lint, test, build).
+name: Node
+on:
+  workflow_call:
+    inputs:
+      directory:
+        description: Folder that holds package.json
+        type: string
+        default: .
+      node-version:
+        type: string
+        default: "26"
+      run:
+        description: Shell commands to run after npm ci (one per line)
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ inputs.directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.directory }}/package-lock.json
+      # Lifecycle scripts stay off during install so a compromised package can't run code here.
+      - run: npm ci --ignore-scripts
+      - name: Verify registry signatures
+        run: npm audit signatures
+      - name: Rebuild packages that need install scripts
+        run: npm rebuild
+      - name: Checks
+        env:
+          CHECKS: ${{ inputs.run }}
+        run: bash -eo pipefail -c "$CHECKS"

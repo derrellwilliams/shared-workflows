@@ -21,7 +21,7 @@ The owner doesn't review dependency changes. Your job is to keep every repo curr
 | shared-workflows | | | The reusable CI every repo calls. Keep the pinned action SHAs current |
 
 ## Every run
-1. **Release-age rule:** set `export npm_config_min_release_age=7` before any npm command. Never install a version published in the last 7 days. This matches the owner's `~/.npmrc`. If the only fix for an advisory is newer than that, wait and note it in the report.
+1. **Release-age rule:** set `export npm_config_min_release_age=7` and `export npm_config_before="$(date -u -d '7 days ago' +%Y-%m-%d)"` before any npm command (older npm ignores the first; `before` works everywhere). Never install a version published in the last 7 days. This matches the owner's `~/.npmrc`. If the only fix for an advisory is newer than that, wait and note it in the report.
 2. For each repo with packages:
    - Run `npm ci`, then `npm audit` (with dev dependencies) and `npm outdated`, in every npm folder.
    - For pip, check `requirements.txt` against PyPI.

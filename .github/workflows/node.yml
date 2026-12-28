@@ -11,6 +11,10 @@ on:
       node-version:
         type: string
         default: "26"
+      runs-on:
+        description: Runner label (macos-26 for code that assumes macOS file systems)
+        type: string
+        default: ubuntu-latest
       run:
         description: Shell commands to run after npm ci (one per line)
         type: string
@@ -19,7 +23,7 @@ permissions:
   contents: read
 jobs:
   node:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 30
     defaults:
       run:

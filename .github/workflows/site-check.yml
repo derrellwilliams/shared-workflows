@@ -1,0 +1,65 @@
+# Loads each live site in sites.txt every hour. If one is down (no 200, an error page, or
+# missing its expected text) after three tries, opens a "Site down" issue, which emails the
+# owner. Closes the issue on its own once the site is back.
+name: Site check
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: site-check
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check sites
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh label create site-down --repo "$REPO" --color d73a4a --description "A live site failed the hourly check" 2>/dev/null || true
+          check() {  # url [expected text]
+            local url=$1 want=$2 code body
+            body=$(curl -sS -L --max-time 30 -A "site-check (github.com/$REPO)" -w '\n%{http_code}' "$url" 2>&1) || { echo "request failed: $(echo "$body" | tail -1)"; return 1; }
+            code=$(echo "$body" | tail -1)
+            [ "$code" = 200 ] || { echo "HTTP $code"; return 1; }
+            echo "$body" | grep -qi '</html>' || { echo "page did not finish loading"; return 1; }
+            if [ -n "$want" ] && ! echo "$body" | grep -qF "$want"; then echo "missing \"$want\""; return 1; fi
+            return 0
+          }
+          failed=0
+          while read -r url want; do
+            case "$url" in ''|\#*) continue ;; esac
+            why=""
+            for try in 1 2 3; do
+              if why=$(check "$url" "$want"); then why=""; break; fi
+              sleep 30
+            done
+            title="Site down: $url"
+            open=$(gh issue list --repo "$REPO" --label site-down --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+            if [ -n "$why" ]; then
+              failed=1
+              echo "::error::$url is down: $why"
+              msg="$(date -u '+%Y-%m-%d %H:%M UTC'): failed 3 tries in a row ($why)."
+              if [ -n "$open" ]; then
+                gh issue comment "$open" --repo "$REPO" --body "Still down. $msg"
+              else
+                gh issue create --repo "$REPO" --label site-down --title "$title" --body "$url $msg
+
+          If a recent automatic update caused this, the weekly maintenance report and the repo's merged PRs show what changed. This issue closes on its own once the site is back."
+              fi
+            else
+              echo "ok  $url"
+              if [ -n "$open" ]; then
+                gh issue close "$open" --repo "$REPO" --comment "Back up as of $(date -u '+%Y-%m-%d %H:%M UTC')."
+              fi
+            fi
+          done < sites.txt
+          exit $failed

@@ -1,0 +1,5 @@
+# Live sites checked every hour by .github/workflows/site-check.yml.
+# One per line: URL, then optional text the page must contain. Lines starting with # are ignored.
+https://matthewdwilliams.com
+https://hook-spot.com
+https://holladay.fyi

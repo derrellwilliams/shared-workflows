@@ -54,7 +54,9 @@ The owner doesn't review dependency changes. Your job is to keep every repo curr
      - A wavetile-tv webOS change: "rebuild the IPK for the TV".
      - Any change in weather_box `cloud/`: "run `npm run deploy` in `weather_box/cloud`".
      - Apple app dependency changes: "next TestFlight build picks them up".
+   - **Sites:** list any `site-down` issues from the past week in this repo, and say whether the site is back. If a merged update caused the outage, revert it and say so.
    - If nothing changed, say so in one line.
+7. **Hourly site check:** make sure the `Site check` workflow in this repo is still enabled and its recent runs pass. GitHub turns off scheduled workflows after 60 days without commits; if that happened, say so under "Needs you". Keep `sites.txt` in step with the projects' live domains.
 
 ## Rules
 - **Never** commit `android.local.json`, `*.local.ts`, `*.local.json`, `name.local.json`, `src/shapes/name.gen.ts`, `.env*`, a Letterboxd export, APKs or IPKs. Never put secrets in commits, PRs or the report.
